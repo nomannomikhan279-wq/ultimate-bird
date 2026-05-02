@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultimate Flying Bird AI</title>
+    <style>
+        :root {
+            --sky-blue: #4facfe;
+            --ground-brown: #d2b48c;
+            --pipe-green: #2ecc71;
+            --bird-yellow: #f1c40f;
+            --ui-bg: rgba(0, 0, 0, 0.7);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 100%;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, #4facfe 0%, #00f2fe 100%);
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+        }
+
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 36px;
+            font-weight: 900;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        #high-score-display {
+            position: absolute;
+            top: 65px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .screen {
+            pointer-events: auto;
+            text-align: center;
+            background: var(--ui-bg);
+            padding: 2rem;
+            border-radius: 24px;
+            backdrop-filter: blur(15px);
+            color: white;
+            display: none;
+            flex-direction: column;
+            gap: 1rem;
+            width: 90%;
+            max-width: 380px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        h1 { 
+            margin: 0; 
+            font-size: 2rem; 
+            background: linear-gradient(#fff, #f1c40f);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn {
+            background: #27ae60;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: all 0.2s;
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        .ai-box {
+            font-size: 0.9rem;
+            font-style: italic;
+            color: #f1c40f;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 12px;
+            border-left: 4px solid #f1c40f;
+            margin: 10px 0;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-dots:after {
+            content: '...';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { color: rgba(0,0,0,0); text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+            40% { color: white; text-shadow: .25em 0 0 rgba(0,0,0,0), .5em 0 0 rgba(0,0,0,0); }
+            60% { text-shadow: .25em 0 0 white, .5em 0 0 rgba(0,0,0,0); }
+            80%, 100% { text-shadow: .25em 0 0 white, .5em 0 0 white; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="score-display">0</div>
+        <div id="high-score-display">Best: 0</div>
+
+        <div id="ui-layer">
+            <!-- Start Screen -->
+            <div id="start-screen" class="screen" style="display: flex;">
+                <h1>ULTIMATE FLYING BIRD AI</h1>
+                <div id="mission-box" class="ai-box">✨ Click the button for a daily bird mission!</div>
+                <button class="btn" id="mission-btn" style="background: #8e44ad; font-size: 0.9rem;">✨ GET MISSION</button>
+                <button class="btn" id="start-btn">TAP TO START</button>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="gameover-screen" class="screen">
+                <h1 style="background: linear-gradient(#fff, #e74c3c); -webkit-text-fill-color: transparent;">GAME OVER</h1>
+                <div id="roast-box" class="ai-box">✨ Analyzing flight data...</div>
+                <div>
+                    <p id="final-score" style="font-size: 2rem; margin: 0;">0</p>
+                    <p id="final-best" style="font-size: 0.9rem; opacity: 0.8;">Best: 0</p>
+                </div>
+                <button class="btn" id="restart-btn" style="background: #e67e22;">RETRY</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score-display');
+        const highScoreDisplay = document.getElementById('high-score-display');
+        const startScreen = document.getElementById('start-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const missionBtn = document.getElementById('mission-btn');
+        const missionBox = document.getElementById('mission-box');
+        const roastBox = document.getElementById('roast-box');
+        const finalScoreTxt = document.getElementById('final-score');
+        const finalBestTxt = document.getElementById('final-best');
+
+        const apiKey = ""; // Environment provides this
+
+        // Gemini Integration with Exponential Backoff
+        async function callGemini(prompt) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            systemInstruction: { parts: [{ text: "You are a witty, bird-obsessed AI game host. Keep responses to 1 short sentence." }] }
+                        })
+                    });
+
+                    if (!response.ok) throw new Error('API request failed');
+
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Fly high, little bird!";
+                } catch (error) {
+                    if (i === 4) return "Even birds need to rest sometimes. (API Error)";
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                }
+            }
+        }
+
+        async function fetchMission() {
+            missionBox.innerHTML = '<span class="loading-dots">Consulting the Owl of Wisdom</span>';
+            const mission = await callGemini("Generate a funny 1-sentence secret mission for a bird flying through pipes.");
+            missionBox.innerText = "✨ Mission: " + mission;
+        }
+
+        async function fetchRoast(score, best) {
+            roastBox.innerHTML = '<span class="loading-dots">Bird Sensei is judging you</span>';
+            const prompt = `The user scored ${score} points. Their all-time high score is ${best}. 
+                          Give them a 1-sentence witty roast if they failed early, or a backhanded compliment if they did well.`;
+            const roast = await callGemini(prompt);
+            roastBox.innerText = "✨ " + roast;
+        }
+
+        // Audio System
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(freq, type, duration, vol = 0.1) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // Game Configuration
+        const INITIAL_SPEED = 2.5;
+        const INITIAL_GAP = 220;
+        const MIN_GAP = 130;
+        const MAX_SPEED = 6.0;
+        const DIFFICULTY_INTERVAL = 10000;
+
+        let gameState = 'START';
+        let score = 0;
+        let highScore = localStorage.getItem('ultraBirdBest') || 0;
+        let gameSpeed = INITIAL_SPEED;
+        let pipeGap = INITIAL_GAP;
+        let lastTime = 0;
+        let difficultyTimer = 0;
+        let animationId;
+        let frames = 0;
+
+        let bird = { x: 0, y: 0, velocity: 0, rotation: 0, width: 38, height: 28, radius: 14 };
+        let pipes = [];
+        let particles = [];
+
+        highScoreDisplay.innerText = `Best: ${highScore}`;
+
+        function resize() {
+            const container = document.getElementById('game-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            if (gameState === 'START') resetBird();
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        function resetBird() {
+            bird.x = canvas.width * 0.25;
+            bird.y = canvas.height / 2;
+            bird.velocity = 0;
+            bird.rotation = 0;
+        }
+
+        function handleInput(e) {
+            if (e.type === 'keydown' && e.code !== 'Space') return;
+            if (gameState === 'PLAYING') {
+                bird.velocity = -6;
+                playSound(400, 'sine', 0.1);
+            } else if (gameState === 'START') {
+                startGame();
+            }
+        }
+
+        window.addEventListener('keydown', handleInput);
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleInput(e); }, { passive: false });
+        canvas.addEventListener('mousedown', handleInput);
+
+        startBtn.onclick = startGame;
+        restartBtn.onclick = startGame;
+        missionBtn.onclick = fetchMission;
+
+        function startGame() {
+            gameState = 'PLAYING';
+            startScreen.style.display = 'none';
+            gameoverScreen.style.display = 'none';
+            score = 0;
+            gameSpeed = INITIAL_SPEED;
+            pipeGap = INITIAL_GAP;
+            difficultyTimer = 0;
+            frames = 0;
+            pipes = [];
+            particles = [];
+            updateScore();
+            resetBird();
+            spawnPipe();
+            lastTime = performance.now();
+            if (animationId) cancelAnimationFrame(animationId);
+            animate(lastTime);
+        }
+
+        function spawnPipe() {
+            const groundH = 60;
+            const minPipeH = 50;
+            const usableH = canvas.height - groundH - pipeGap;
+            const topH = Math.random() * (usableH - 2 * minPipeH) + minPipeH;
+            pipes.push({ x: canvas.width, topH: topH, passed: false, width: 70 });
+        }
+
+        function updateDifficulty(dt) {
+            difficultyTimer += dt;
+            if (difficultyTimer >= DIFFICULTY_INTERVAL) {
+                difficultyTimer = 0;
+                if (gameSpeed < MAX_SPEED) gameSpeed += 0.25;
+                if (pipeGap > MIN_GAP) pipeGap -= 8;
+                playSound(600, 'square', 0.05, 0.05);
+            }
+        }
+
+        function gameOver() {
+            gameState = 'GAMEOVER';
+            playSound(150, 'sawtooth', 0.5, 0.2);
+            createExplosion(bird.x, bird.y);
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('ultraBirdBest', highScore);
+                highScoreDisplay.innerText = `Best: ${highScore}`;
+            }
+
+            finalScoreTxt.innerText = score;
+            finalBestTxt.innerText = `Best: ${highScore}`;
+            
+            // AI Integration
+            fetchRoast(score, highScore);
+            
+            setTimeout(() => { gameoverScreen.style.display = 'flex'; }, 500);
+        }
+
+        function createExplosion(x, y) {
+            for(let i=0; i<15; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 1.0,
+                    color: i % 2 === 0 ? '#f1c40f' : '#e67e22'
+                });
+            }
+        }
+
+        function updateScore() {
+            scoreDisplay.innerText = score;
+        }
+
+        function update(dt) {
+            if (gameState !== 'PLAYING' && gameState !== 'GAMEOVER') return;
+
+            if (gameState === 'PLAYING') {
+                updateDifficulty(dt);
+                bird.velocity += 0.3;
+                bird.y += bird.velocity;
+                bird.rotation = Math.min(Math.PI/4, Math.max(-Math.PI/4, bird.velocity * 0.1));
+
+                if (bird.y + bird.radius > canvas.height - 60 || bird.y - bird.radius < 0) {
+                    gameOver();
+                }
+
+                for (let i = pipes.length - 1; i >= 0; i--) {
+                    const p = pipes[i];
+                    p.x -= gameSpeed;
+                    const birdHitbox = { x: bird.x, y: bird.y, r: bird.radius - 4 };
+                    if (birdHitbox.x + birdHitbox.r > p.x && birdHitbox.x - birdHitbox.r < p.x + p.width) {
+                        if (birdHitbox.y - birdHitbox.r < p.topH || birdHitbox.y + birdHitbox.r > p.topH + pipeGap) {
+                            gameOver();
+                        }
+                    }
+                    if (!p.passed && bird.x > p.x + p.width) {
+                        p.passed = true;
+                        score++;
+                        updateScore();
+                        playSound(880, 'sine', 0.1);
+                    }
+                    if (p.x + p.width < -100) pipes.splice(i, 1);
+                }
+
+                frames++;
+                const spawnRate = Math.max(70, 150 - (gameSpeed * 10));
+                if (frames % Math.floor(spawnRate) === 0) spawnPipe();
+            }
+
+            particles.forEach((p, idx) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                if (p.life <= 0) particles.splice(idx, 1);
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            pipes.forEach(p => {
+                const gradient = ctx.createLinearGradient(p.x, 0, p.x + p.width, 0);
+                gradient.addColorStop(0, '#2ecc71');
+                gradient.addColorStop(0.5, '#27ae60');
+                gradient.addColorStop(1, '#2ecc71');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(p.x, 0, p.width, p.topH);
+                ctx.strokeRect(p.x, -5, p.width, p.topH + 5);
+                const botY = p.topH + pipeGap;
+                ctx.fillRect(p.x, botY, p.width, canvas.height - botY - 60);
+                ctx.strokeRect(p.x, botY, p.width, canvas.height - botY - 55);
+            });
+            ctx.fillStyle = '#d2b48c';
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+            ctx.fillStyle = '#8b4513';
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 4);
+
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+
+            if (gameState !== 'GAMEOVER' || particles.length > 0) {
+                ctx.save();
+                ctx.translate(bird.x, bird.y);
+                ctx.rotate(bird.rotation);
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath(); ctx.ellipse(0, 0, bird.width/2, bird.height/2, 0, 0, Math.PI*2); ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(8, -5, 6, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(10, -5, 2.5, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(25, 4); ctx.lineTo(15, 8); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = 'white'; ctx.beginPath();
+                const wingMove = Math.sin(Date.now() * 0.01) * 5;
+                ctx.ellipse(-8, wingMove, 10, 6, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        function animate(now) {
+            const dt = now - lastTime;
+            lastTime = now;
+            update(dt);
+            draw();
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function menuLoop() { if (gameState === 'START') { draw(); requestAnimationFrame(menuLoop); } }
+        menuLoop();
+
+    </script>
+</body>
+</html>
